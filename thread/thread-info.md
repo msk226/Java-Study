@@ -96,7 +96,7 @@ public class Main {
         public void run() {
             try {
                 int sum = 0;
-                sleep(1000);
+                sleep(2000);
                 for (int i = start; i <= end; i++) {
                     sum += i;
                 }
