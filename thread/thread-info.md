@@ -154,3 +154,72 @@ public static void main(String[] args) throws InterruptedException {
 원하는 결과를 얻었다. 해당 Sum 작업이 10초가 걸리더라도 `main` Thread는 대기하게 된다. 
 
 하지만 무작정 끝날 때 까지 기다리는 것은 비효율적이다. 그래서 `join` 메서드에 정수 파라미터를 입력하면, 해당 ms만큼 대기 하게 된다. 
+
+
+## 인터럽트 
+
+Thread의 작업을 중간에 중단하고 싶다거나 `sleep`으로 잠들어 있는 Thread를 깨우고 싶다면 인터럽트를 사용하면 된다.  
+
+인터럽트를 사용하면 WAITING, TIMED_WAITING 같은 대기 상태의 Thread를 깨워서 작동하는 RUNNABLE 상태로 바꿀 수 있다. 
+
+다음 코드를 보자. 
+```java
+public static void main(String[] args) {
+    Thread thread = new Thread(new SleepRunnable());
+    thread.start();
+
+    thread.interrupt();
+}
+
+static class SleepRunnable implements Runnable {
+
+    @Override
+    public void run() {
+        try {
+            sleep(10000);
+        } catch (InterruptedException e) {
+            System.out.println(Thread.currentThread().getName() + " Thread interrupted.");
+            System.out.println(Thread.currentThread().getState());
+			System.out.println(Thread.currentThread().isInterrupted());
+            throw new RuntimeException(e);
+        }
+    }
+}
+
+```
+
+실행 결과는 다음과 같다. 
+```java
+> Task :stduy.thread.Main.main()
+Thread-0 Thread interrupted.
+RUNNABLE
+false
+... 
+Exception in thread "Thread-0" java.lang.RuntimeException: java.lang.InterruptedException: sleep interrupted
+```
+Thread-0은 sleep으로 인해 **TIMED_WAITING 상태에 있다가**, interrupt()로 인해 InterruptedException이 발생하면서 **예외 처리를 위해 다시 RUNNABLE 상태로 진입해 실행되었다.**
+
+
+### interrupt()는 무조건 예외를 발생시키지 않는다
+`interrupt()`를 호출했다고 해서 항상 `InterruptedException`이 발생하는 것은 아니다. 다음과 같은 메서드들만 인터럽트 발생 시 `InterruptedException`을 던진다:
+* `Thread.sleep()`
+* `Object.wait()`
+* 1Thread.join()`
+
+⠀반면, 일반적인 루프나 계산 작업 중인 Thread에는 `interrupt()` 호출만으로는 예외가 발생하지 않고, 개발자가 수동으로 `Thread.isInterrupted()`를 체크해서 처리해야 한다.
+
+### **인터럽트 상태가 `false`인 이유는?**
+`InterruptedException`이 발생하면, JVM은 **해당 Thread의 interrupt 상태(interrupted flag)를 자동으로 초기화(false로 리셋)** 한다.
+
+즉, 예외가 발생하는 순간 interrupt 플래그는 이미 목적을 달성했기 때문에, 이후 반복적인 인터럽트 처리를 막기 위해 JVM이 직접 플래그를 초기화해준다.
+
+### `Thread.interrupted()` vs `isInterrupted()`
+보기에는 비슷해보이지만 다른 메서드다. `Thread.interrupted()`는 현재 Thread의 interrupt 상태를 반환하고, flag를 초기화한다. 실제 코드는 다음과 같다. 
+```java
+public static boolean interrupted() {
+    return currentThread().getAndClearInterrupt();
+}
+```
+내부적으로 `getAndClearInterrupt()` 메서드를 호출한다. 이를 통해 flag 상태를 초기화 시킨다. 
+
+반면 `isInterrupted`는 해당 Thread의 interrupt 상태를 반환하지만, flag는 유지된다.
